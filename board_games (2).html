@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Колекція настільних ігор — з ботами і шах/мат</title>
+  <style>
+    :root{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:#f6f8fb}
+    body{margin:0;padding:0;background:linear-gradient(180deg,#f6f8fb,#eef4ff);color:#0f172a}
+    .app{display:flex;min-height:100vh}
+    aside{width:240px;background:#ffffff;border-right:1px solid #e6eef8;padding:18px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+    main{flex:1;padding:24px}
+    h1{font-size:18px;margin:0 0 12px}
+    .menu{display:flex;flex-direction:column;gap:8px}
+    .game-btn{padding:10px 12px;border-radius:10px;border:0;background:#eef6ff;cursor:pointer;text-align:left}
+    .game-btn.active{background:#2b6ef6;color:#fff}
+    .board-wrap{background:#fff;padding:18px;border-radius:12px;box-shadow:0 10px 30px rgba(20,30,80,.06)}
+    .small{font-size:13px;color:#475569}
+    /* game styles */
+    .ttt-grid{display:grid;grid-template-columns:repeat(3,120px);gap:8px;justify-content:center}
+    .ttt-cell{width:120px;height:120px;display:flex;align-items:center;justify-content:center;font-size:56px;cursor:pointer;border-radius:10px;background:#f0f4ff}
+    .chess-board{display:grid;grid-template-columns:repeat(8,56px);gap:0;border:6px solid #222;width:max-content}
+    .cell{width:56px;height:56px;display:flex;align-items:center;justify-content:center;font-size:28px;user-select:none}
+    .light{background:#f0d9b5}
+    .dark{background:#b58863}
+    .highlight{outline:3px solid #3b82f6}
+    .mono-board{display:flex;flex-wrap:wrap;gap:8px;width:680px}
+    .space{width:120px;height:80px;border-radius:8px;background:#f8fafc;display:flex;flex-direction:column;justify-content:center;align-items:center;border:1px solid #e2e8f0}
+    /* checkers */
+    .checkers-board{display:grid;grid-template-columns:repeat(8,56px);gap:0;width:max-content;border:6px solid #0f172a}
+    .piece{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700}
+    .red{background:#ef4444;color:#fff}
+    .black{background:#111827;color:#fff}
+    /* connect4 */
+    .connect-board{display:grid;grid-template-columns:repeat(7,56px);gap:6px;background:#083344;padding:8px;border-radius:10px}
+    .slot{width:56px;height:56px;border-radius:50%;background:#dbeafe;display:flex;align-items:center;justify-content:center}
+    .p1{background:#f97316}
+    .p2{background:#06b6d4}
+    /* minesweeper */
+    .mine-grid{display:grid;grid-template-columns:repeat(10,36px);gap:4px}
+    .mcell{width:36px;height:36px;background:#eef2ff;display:flex;align-items:center;justify-content:center;border-radius:6px;cursor:pointer}
+    /* memory */
+    .mem-grid{display:grid;grid-template-columns:repeat(6,80px);gap:10px}
+    .card{width:80px;height:80px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:#eef2ff;cursor:pointer;font-size:28px}
+    /* snake */
+    canvas{background:#0f172a;border-radius:8px}
+    /* responsive */
+    @media (max-width:980px){aside{width:72px;padding:8px}.menu .label{display:none}.board-wrap{padding:12px}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <h1>Колекція ігор</h1>
+      <div class="menu" id="menu">
+        <button class="game-btn active" data-target="ttt"><span class="label">Хрестики-Нолики</span></button>
+        <button class="game-btn" data-target="chess"><span class="label">Шахи</span></button>
+        <button class="game-btn" data-target="mono"><span class="label">Монополія</span></button>
+        <button class="game-btn" data-target="checkers"><span class="label">Шашки</span></button>
+        <button class="game-btn" data-target="connect4"><span class="label">Чотири в ряд</span></button>
+        <button class="game-btn" data-target="mines"><span class="label">Сапер</span></button>
+        <button class="game-btn" data-target="memory"><span class="label">Пам'ять (пари)</span></button>
+        <button class="game-btn" data-target="snake"><span class="label">Змійка</span></button>
+      </div>
+      <div style="margin-top:12px" class="small">Всі ігри локальні та зберігаються лише в поточному сеансі браузера.</div>
+    </aside>
+
+    <main>
+      <div class="board-wrap">
+        <!-- TTT -->
+        <section id="ttt">
+          <h2>Хрестики-Нолики</h2>
+          <div style="display:flex;gap:12px;align-items:center">
+            <div><button id="tttReset">Нова гра</button></div>
+            <div><label><input type="checkbox" id="tttBot"> Грати з ботом (O)</label></div>
+            <div id="tttStatus">Хід: X</div>
+          </div>
+          <div class="ttt-grid" id="tttGrid" style="margin-top:12px"></div>
+        </section>
+
+        <!-- CHESS -->
+        <section id="chess" style="display:none;margin-top:18px">
+          <h2>Шахи (спрощено, але з перевіркою шах/мат)</h2>
+          <div style="display:flex;gap:12px;align-items:center">
+            <button id="chessReset">Почати заново</button>
+            <label><input type="checkbox" id="chessBot"> Грати з ботом (Чорні)</label>
+            <div id="chessStatus">Хід: Білих</div>
+          </div>
+          <div class="chess-board" id="chessBoard" style="margin-top:12px"></div>
+          <div class="small" style="margin-top:8px">Бот робить прості випадкові ходи серед легальних. Є оголошення "шах" та "мат".</div>
+        </section>
+
+        <!-- MONOPOLY -->
+        <section id="mono" style="display:none;margin-top:18px">
+          <h2>Монополія (спрощено)</h2>
+          <div style="display:flex;gap:12px;align-items:center">
+            <div>Гравці: <span id="monoPlayers">2</span></div>
+            <label><input type="checkbox" id="monoBotP2"> Гравець 2 — бот</label>
+          </div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
+            <div>
+              <div class="mono-board" id="monoBoard"></div>
+            </div>
+            <div style="flex:1;min-width:260px">
+              <div class="controls">
+                <div style="margin-top:8px">
+                  <button id="monoRoll">Кинути кубики</button>
+                  <button id="monoNextTurn">Наступний хід</button>
+                </div>
+                <div style="margin-top:10px">Хід: <span id="monoTurn">Гравець 1</span></div>
+                <div style="margin-top:10px">Баланс: <div id="balances"></div></div>
+                <div style="margin-top:10px">Лог:</div>
+                <div class="log" id="monoLog"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CHECKERS -->
+        <section id="checkers" style="display:none;margin-top:18px">
+          <h2>Шашки</h2>
+          <div style="display:flex;gap:12px;align-items:center">
+            <button id="checkReset">Нова</button>
+            <label><input type="checkbox" id="checkBot"> Грати з ботом (Чорні)</label>
+            <div>Хід: <span id="checkTurn">Червоні</span></div>
+          </div>
+          <div class="checkers-board" id="checkersBoard" style="margin-top:12px"></div>
+        </section>
+
+        <!-- CONNECT4 -->
+        <section id="connect4" style="display:none;margin-top:18px">
+          <h2>Чотири в ряд</h2>
+          <div style="display:flex;gap:12px;align-items:center">
+            <button id="connectReset">Нова</button>
+            <label><input type="checkbox" id="connectBot"> Грати з ботом (Гравець 2)</label>
+            <div>Статус: <span id="connectStatus">Хід: Гравець 1</span></div>
+          </div>
+          <div class="connect-board" id="connectBoard" style="margin-top:12px"></div>
+        </section>
+
+        <!-- MINESWEEPER -->
+        <section id="mines" style="display:none;margin-top:18px">
+          <h2>Сапер</h2>
+          <div><button id="mineReset">Нова (10 мін)</button></div>
+          <div class="mine-grid" id="mineGrid" style="margin-top:10px"></div>
+        </section>
+
+        <!-- MEMORY -->
+        <section id="memory" style="display:none;margin-top:18px">
+          <h2>Пам'ять (пари)</h2>
+          <div><button id="memReset">Нова</button></div>
+          <div class="mem-grid" id="memGrid" style="margin-top:12px"></div>
+          <div style="margin-top:10px" id="memStatus"></div>
+        </section>
+
+        <!-- SNAKE -->
+        <section id="snake" style="display:none;margin-top:18px">
+          <h2>Змійка</h2>
+          <canvas id="snakeCanvas" width="400" height="400"></canvas>
+          <div style="margin-top:8px"><button id="snakeStart">Почати</button> <button id="snakeStop">Стоп</button></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+<script>
+  // --- Menu handling ---
+  (function(){
+    const buttons = document.querySelectorAll('.game-btn');
+    buttons.forEach(b=>b.addEventListener('click', ()=>{
+      document.querySelectorAll('.game-btn').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      document.querySelectorAll('main section').forEach(s=>s.style.display='none');
+      const target = document.getElementById(b.dataset.target);
+      target.style.display = 'block';
+    }));
+  })();
+
+  /* ===================== TTT with bot (minimax) ===================== */
+  (function(){
+    const gridEl = document.getElementById('tttGrid');
+    const status = document.getElementById('tttStatus');
+    const resetBtn = document.getElementById('tttReset');
+    const botCheckbox = document.getElementById('tttBot');
+    let board = Array(9).fill('');
+    let turn = 'X';
+    function render(){
+      gridEl.innerHTML = '';
+      board.forEach((v,i)=>{
+        const cell = document.createElement('div');
+        cell.className = 'ttt-cell';
+        cell.textContent = v;
+        cell.addEventListener('click', ()=>{ if(board[i] || checkWin()) return; if((turn==='O') && botCheckbox.checked) return; board[i]=turn; turn = turn==='X'? 'O':'X'; render(); if(!checkWin() && turn==='O' && botCheckbox.checked) setTimeout(tttBotMove,300); });
+        gridEl.appendChild(cell);
+      });
+      const w = checkWin();
+      if(w) status.textContent = w==='draw'? 'Нічия' : `Переміг: ${w}`;
+      else status.textContent = `Хід: ${turn}`;
+    }
+    function checkWin(boardArr=board){
+      const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      for(const l of lines){const [a,b,c]=l; if(boardArr[a] && boardArr[a]===boardArr[b] && boardArr[b]===boardArr[c]) return boardArr[a];}
+      if(boardArr.every(Boolean)) return 'draw';
+      return null;
+    }
+    resetBtn.addEventListener('click', ()=>{board=Array(9).fill('');turn='X';render();});
+
+    function tttBotMove(){
+      // simple minimax for optimal play as O
+      function minimax(bd, player){
+        const winner = checkWin(bd);
+        if(winner==='X') return {score:-10};
+        if(winner==='O') return {score:10};
+        if(winner==='draw') return {score:0};
+        const moves = [];
+        for(let i=0;i<9;i++){ if(!bd[i]){ const move = {}; move.index=i; bd[i]=player; const result = minimax(bd, player==='O'?'X':'O'); move.score = result.score; bd[i]=''; moves.push(move); }}
+        let bestMove;
+        if(player==='O'){ let best=-Infinity; for(const m of moves){ if(m.score>best){best=m.score; bestMove=m;} } }
+        else { let best=Infinity; for(const m of moves){ if(m.score<best){best=m.score; bestMove=m;} } }
+        return bestMove;
+      }
+      const move = minimax(board.slice(),'O'); if(move && typeof move.index==='number'){ board[move.index]='O'; turn='X'; render(); }
+    }
+    render();
+  })();
+
+  /* ===================== Chess with check/mate detection and simple bot ===================== */
+  (function(){
+    const boardEl = document.getElementById('chessBoard');
+    const statusEl = document.getElementById('chessStatus');
+    const resetBtn = document.getElementById('chessReset');
+    const botCheckbox = document.getElementById('chessBot');
+    const PIECES = {'r':'♜','n':'♞','b':'♝','q':'♛','k':'♚','p':'♟','R':'♖','N':'♘','B':'♗','Q':'♕','K':'♔','P':'♙'};
+
+    function initBoard(){
+      return [
+        ['r','n','b','q','k','b','n','r'],
+        ['p','p','p','p','p','p','p','p'],
+        ['','','','','','','',''],
+        ['','','','','','','',''],
+        ['','','','','','','',''],
+        ['','','','','','','',''],
+        ['P','P','P','P','P','P','P','P'],
+        ['R','N','B','Q','K','B','N','R']
+      ];
+    }
+
+    let board = initBoard();
+    let turn = 'w'; // 'w' or 'b'
+    let selected = null; // {r,c}
+    let gameOver = false;
+
+    function cloneBoard(b){ return b.map(row=>row.slice()); }
+
+    function render(){
+      boardEl.innerHTML = '';
+      for(let r=0;r<8;r++){
+        for(let c=0;c<8;c++){
+          const cell = document.createElement('div');
+          cell.className = 'cell ' + (((r+c)%2)?'dark':'light');
+          const piece = board[r][c];
+          if(piece){ cell.textContent = PIECES[piece]; }
+          cell.dataset.r = r; cell.dataset.c = c;
+          if(selected && selected.r==r && selected.c==c) cell.classList.add('highlight');
+          cell.addEventListener('click', onCellClick);
+          boardEl.appendChild(cell);
+        }
+      }
+      const inCheck = isInCheck(board, turn);
+      const mate = isCheckmate(board, turn);
+      if(mate){ statusEl.textContent = `Мат! Перемогли ${turn==='w'?'Чорні':'Білі'}`; gameOver=true; }
+      else if(inCheck) { statusEl.textContent = `Шах! Хід: ${turn==='w'?'Білих':'Чорних'}`; }
+      else { statusEl.textContent = `Хід: ${turn==='w'?'Білих':'Чорних'}`; }
+
+      // if bot turn and not game over, trigger bot
+      if(!gameOver && botCheckbox.checked && turn==='b'){
+        setTimeout(chessBotMove, 300);
+      }
+    }
+
+    function isWhite(p){ return p && p===p.toUpperCase(); }
+    function isBlack(p){ return p && p===p.toLowerCase(); }
+
+    function onCellClick(e){ if(gameOver) return; const r = +e.currentTarget.dataset.r; const c = +e.currentTarget.dataset.c; const piece = board[r][c];
+      if(selected){ const from = selected; const to = {r,c};
+        // attempt to make legal move
+        const legal = legalMovesForSquare(board, from.r, from.c);
+        if(legal.some(m=>m.r===to.r && m.c===to.c)){
+          makeMove(from, to);
+          selected = null; render();
+        } else { selected=null; render(); }
+      } else {
+        if(piece && ((turn==='w' && isWhite(piece)) || (turn==='b' && isBlack(piece)))){
+          selected = {r,c}; render();
+        }
+      }
+    }
+
+    function makeMove(from, to){
+      const b = cloneBoard(board);
+      b[to.r][to.c] = b[from.r][from.c]; b[from.r][from.c] = '';
+      // pawn promotion simplified
+      if(b[to.r][to.c] === 'P' && to.r===0) b[to.r][to.c] = 'Q';
+      if(b[to.r][to.c] === 'p' && to.r===7) b[to.r][to.c] = 'q';
+      // set board and change turn
+      board = b; turn = turn==='w'?'b':'w';
+      // after move, check for checkmate in render
+    }
+
+    function chessBotMove(){
+      // choose a random legal move for black from all legal moves
+      const moves = allLegalMoves(board, 'b');
+      if(moves.length===0){ render(); return; }
+      const m = moves[Math.floor(Math.random()*moves.length)];
+      makeMove({r:m.from.r,c:m.from.c},{r:m.to.r,c:m.to.c}); render();
+    }
+
+    // === Move generation and check detection ===
+    function allLegalMoves(bd, color){
+      const moves = [];
+      for(let r=0;r<8;r++) for(let c=0;c<8;c++){ const p = bd[r][c]; if(!p) continue; if((color==='w' && !isWhite(p)) || (color==='b' && !isBlack(p))) continue; const list = legalMovesForSquare(bd,r,c); for(const m of list){ moves.push({from:{r,c}, to:m}); }}
+      return moves;
+    }
+
+    function legalMovesForSquare(bd, r, c){
+      const p = bd[r][c]; if(!p) return [];
+      const color = isWhite(p)?'w':'b';
+      const potential = generatePseudoLegalMoves(bd, r, c);
+      const legal = [];
+      for(const m of potential){
+        const nb = cloneBoard(bd);
+        nb[m.r][m.c] = nb[r][c]; nb[r][c] = '';
+        // simple promotion handling
+        if(nb[m.r][m.c] === 'P' && m.r===0) nb[m.r][m.c] = 'Q';
+        if(nb[m.r][m.c] === 'p' && m.r===7) nb[m.r][m.c] = 'q';
+        if(!isInCheck(nb, color)) legal.push(m);
+      }
+      return legal;
+    }
+
+    function generatePseudoLegalMoves(bd, r, c){
+      const p = bd[r][c]; if(!p) return [];
+      const moves = [];
+      const drc = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+      const lower = p.toLowerCase();
+      if(lower==='p'){
+        const dir = (p==='P')?-1:1;
+        // forward
+        if(inBounds(r+dir,c) && !bd[r+dir][c]) moves.push({r:r+dir,c});
+        // double
+        if(inBounds(r+2*dir,c) && !bd[r+dir][c] && !bd[r+2*dir][c] && ((p==='P'&&r===6)||(p==='p'&&r===1))) moves.push({r:r+2*dir,c});
+        // captures
+        for(const dc of [-1,1]){ if(inBounds(r+dir,c+dc) && bd[r+dir][c+dc] && areOpponents(p, bd[r+dir][c+dc])) moves.push({r:r+dir,c:c+dc}); }
+        return moves;
+      }
+      if(lower==='n'){
+        const deltas = [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];
+        for(const [dr,dc] of deltas){ const rr=r+dr, cc=c+dc; if(inBounds(rr,cc) && (!bd[rr][cc] || areOpponents(p, bd[rr][cc]))) moves.push({r:rr,c:cc}); }
+        return moves;
+      }
+      if(lower==='b' || lower==='q' || lower==='r'){
+        const dirs = [];
+        if(lower==='b' || lower==='q') dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);
+        if(lower==='r' || lower==='q') dirs.push([1,0],[-1,0],[0,1],[0,-1]);
+        for(const [dr,dc] of dirs){ let rr=r+dr, cc=c+dc; while(inBounds(rr,cc)){ if(!bd[rr][cc]) moves.push({r:rr,c:cc}); else{ if(areOpponents(p, bd[rr][cc])) moves.push({r:rr,c:cc}); break; } rr+=dr; cc+=dc; }}
+        return moves;
+      }
+      if(lower==='k'){
+        for(const [dr,dc] of drc){ const rr=r+dr, cc=c+dc; if(inBounds(rr,cc) && (!bd[rr][cc] || areOpponents(p, bd[rr][cc]))) moves.push({r:rr,c:cc}); }
+        return moves;
+      }
+      return moves;
+    }
+
+    function inBounds(r,c){ return r>=0 && r<8 && c>=0 && c<8; }
+    function areOpponents(a,b){ if(!a||!b) return false; return (a===a.toUpperCase()) !== (b===b.toUpperCase()); }
+
+    function isInCheck(bd, color){
+      // find king
+      let kr=-1,kc=-1; const king = color==='w'?'K':'k';
+      for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(bd[r][c]===king){ kr=r; kc=c; }
+      if(kr===-1) return true; // no king -> treated as in check
+      // check all opponent pieces whether they can capture king (pseudo-legal ok)
+      for(let r=0;r<8;r++) for(let c=0;c<8;c++){ const p = bd[r][c]; if(!p) continue; if((color==='w' && isWhite(p)) || (color==='b' && isBlack(p))) continue; const moves = generatePseudoLegalMoves(bd, r, c); if(moves.some(m=>m.r===kr && m.c===kc)) return true; }
+      return false;
+    }
+
+    function isCheckmate(bd, color){
+      if(!isInCheck(bd, color)) return false;
+      const moves = allLegalMoves(bd, color);
+      return moves.length===0;
+    }
+
+    resetBtn.addEventListener('click', ()=>{ board = initBoard(); turn='w'; selected=null; gameOver=false; render(); });
+    render();
+  })();
+
+  /* ===================== MONOPOLY with bot option for player 2 ===================== */
+  (function(){
+    const monoBoard=document.getElementById('monoBoard');const rollBtn=document.getElementById('monoRoll');const nextBtn=document.getElementById('monoNextTurn');const monoLog=document.getElementById('monoLog');const balancesEl=document.getElementById('balances');const monoTurnEl=document.getElementById('monoTurn');const botChk = document.getElementById('monoBotP2');
+    const spaces=[];for(let i=0;i<16;i++){spaces.push({id:i,name:i===0?'Start':`Space ${i}`,price:i>0?(100+(i%5)*50):0,owner:null,rent:i>0?(20+(i%5)*15):0});}
+    const players=[{id:1,pos:0,money:1500,bot:false},{id:2,pos:0,money:1500,bot:true}];let turn=0;
+    function renderBoard(){monoBoard.innerHTML='';spaces.forEach(s=>{const el=document.createElement('div');el.className='space';const title=document.createElement('div');title.textContent=s.name;title.style.fontWeight='600';title.style.fontSize='14px';const small=document.createElement('div');small.className='small';small.textContent=s.owner?`Власник: P${s.owner}`:(s.price?`Купити: ${s.price}`:'');el.appendChild(title);el.appendChild(small);monoBoard.appendChild(el);});players.forEach(p=>{const idx=p.pos;const cell=monoBoard.children[idx];const mark=document.createElement('div');mark.textContent=`P${p.id}`;mark.style.marginTop='6px';mark.style.fontWeight='700';cell.appendChild(mark);});balancesEl.innerHTML=players.map(p=>`<div>P${p.id}: ${p.money}</div>`).join('');monoTurnEl.textContent=`Гравець ${players[turn].id}`}
+    function log(txt){const d=document.createElement('div');d.textContent=txt;monoLog.prepend(d)}
+    function botAction(){const p=players[turn]; const d1=1+Math.floor(Math.random()*6); const d2=1+Math.floor(Math.random()*6); const sum=d1+d2; p.pos=(p.pos+sum)%spaces.length; renderBoard(); log(`P${p.id} (bot) кинув ${d1}+${d2} = ${sum} і перейшов на ${spaces[p.pos].name}`); const space=spaces[p.pos]; if(space.price && !space.owner){ if(p.money>=space.price){ p.money -= space.price; space.owner = p.id; log(`P${p.id} (bot) купив ${space.name} за ${space.price}`); } } else if(space.owner && space.owner !== p.id){ const rent=space.rent; p.money-=rent; const owner = players.find(x=>x.id===space.owner); if(owner) owner.money += rent; log(`P${p.id} (bot) сплатив оренду ${rent} власнику P${space.owner}`);} else if(space.id===0){ p.money += 200; log(`P${p.id} (bot) отримав 200 за Start`);} renderBoard();}
+    rollBtn.addEventListener('click', ()=>{ const p = players[turn]; if(p.bot){ log('Хід за ботом — натисніть "Наступний хід" або дочекайтесь автоматичного ходу.'); return; } const d1 = 1+Math.floor(Math.random()*6); const d2 = 1+Math.floor(Math.random()*6); const sum = d1+d2; p.pos = (p.pos+sum)%spaces.length; renderBoard(); log(`P${p.id} кинув ${d1}+${d2} = ${sum} і перейшов на ${spaces[p.pos].name}`); const space=spaces[p.pos]; if(space.price && !space.owner){ if(p.money>=space.price){ if(confirm(`P${p.id}: купити ${space.name} за ${space.price}?`)){ p.money -= space.price; space.owner = p.id; log(`P${p.id} купив ${space.name} за ${space.price}`); } } } else if(space.owner && space.owner !== p.id){ const rent = space.rent; p.money -= rent; const owner = players.find(x=>x.id===space.owner); if(owner) owner.money += rent; log(`P${p.id} сплатив оренду ${rent} власнику P${space.owner}`); } else if(space.id===0){ p.money += 200; log(`P${p.id} отримав 200 за Start`); } renderBoard(); });
+    nextBtn.addEventListener('click', ()=>{ turn=(turn+1)%players.length; renderBoard(); const p = players[turn]; // if bot, do bot move automatically
+      if(p.bot){ setTimeout(()=>{ botAction(); // after bot move, advance
+          setTimeout(()=>{ turn=(turn+1)%players.length; renderBoard(); }, 200); }, 300); }
+    });
+    botChk.addEventListener('change', ()=>{ players[1].bot = botChk.checked; }); renderBoard();
+  })();
+
+  /* ===================== CHECKERS with simple bot ===================== */
+  (function(){
+    const boardEl=document.getElementById('checkersBoard');const reset=document.getElementById('checkReset');const status=document.getElementById('checkTurn');const botChk=document.getElementById('checkBot');
+    let board=[];let turn='r';let selected=null;let bot=false;
+    function init(){board=Array.from({length:8},()=>Array(8).fill(''));
+      for(let r=0;r<3;r++){for(let c=0;c<8;c++){if((r+c)%2)board[r][c]='b';}}
+      for(let r=5;r<8;r++){for(let c=0;c<8;c++){if((r+c)%2)board[r][c]='r';}}
+      turn='r';selected=null;render();}
+    function render(){boardEl.innerHTML='';for(let r=0;r<8;r++){for(let c=0;c<8;c++){const cell=document.createElement('div');cell.className='cell '+(((r+c)%2)?'dark':'light');cell.dataset.r=r;cell.dataset.c=c;const p=board[r][c];if(p){const el=document.createElement('div');el.className='piece '+(p==='r'?'red':'black');el.textContent='';cell.appendChild(el);}if(selected && selected.r==r && selected.c==c)cell.classList.add('highlight');cell.addEventListener('click',onClick);boardEl.appendChild(cell);}}status.textContent = turn==='r'?'Червоні':'Чорні'; if(botChk.checked && turn==='b'){ setTimeout(checkersBotMove,300); }}
+    function onClick(e){const r=+e.currentTarget.dataset.r;const c=+e.currentTarget.dataset.c;const p=board[r][c];if(selected){if(canMove(selected,{r,c})){const midR=(selected.r+r)/2;const midC=(selected.c+c)/2; if(Math.abs(r-selected.r)===2){board[midR][midC]='';}board[r][c]=board[selected.r][selected.c];board[selected.r][selected.c]=''; turn=turn==='r'?'b':'r';}
+        selected=null;render();}else{if(p && p===turn){selected={r,c};render();}}}
+    function canMove(from,to){const p=board[from.r][from.c];if(!p)return false;const dr=to.r-from.r;const dc=to.c-from.c;if(board[to.r][to.c])return false;const dir=(p==='r')?-1:1; if(Math.abs(dr)===1 && Math.abs(dc)===1 && dr===dir) return true; if(Math.abs(dr)===2 && Math.abs(dc)===2){const midR=(from.r+to.r)/2;const midC=(from.c+to.c)/2; if(board[midR][midC] && board[midR][midC]!==p) return true;}return false}
+    function allMovesFor(color){ const moves=[]; for(let r=0;r<8;r++) for(let c=0;c<8;c++){ if(board[r][c]===color){ const dirs = color==='r'?[[-1,-1],[-1,1]]:[[1,-1],[1,1]]; for(const [dr,dc] of dirs){ const r1=r+dr,c1=c+dc; if(inB(r1,c1) && !board[r1][c1]) moves.push({from:{r,c},to:{r:r1,c:c1}}); const r2=r+2*dr,c2=c+2*dc; if(inB(r2,c2) && board[r1][c1] && board[r1][c1]!==color && !board[r2][c2]) moves.push({from:{r,c},to:{r:r2,c:c2}}); } }} return moves; }
+    function inB(r,c){ return r>=0&&r<8&&c>=0&&c<8 }
+    function checkersBotMove(){ const moves = allMovesFor('b'); if(moves.length===0) return; // prefer captures
+      const caps = moves.filter(m=>Math.abs(m.from.r-m.to.r)===2); const m = (caps.length?caps: moves)[Math.floor(Math.random()* (caps.length?caps.length:moves.length))]; const f=m.from, t=m.to; const midR=(f.r+t.r)/2; const midC=(f.c+t.c)/2; if(Math.abs(f.r-t.r)===2) board[midR][midC]=''; board[t.r][t.c]=board[f.r][f.c]; board[f.r][f.c]=''; turn='r'; render(); }
+    reset.addEventListener('click',init); init();
+  })();
+
+  /* ===================== CONNECT4 with bot ===================== */
+  (function(){
+    const cols=7,rows=6;const boardEl=document.getElementById('connectBoard');const status=document.getElementById('connectStatus');const reset=document.getElementById('connectReset');const botChk=document.getElementById('connectBot');let grid;let player=1;let gameOver=false;
+    function init(){grid=Array.from({length:rows},()=>Array(cols).fill(0));render();player=1;status.textContent='Хід: Гравець 1';gameOver=false;}
+    function render(){boardEl.innerHTML='';for(let r=0;r<rows;r++){for(let c=0;c<cols;c++){const s=document.createElement('div');s.className='slot';if(grid[r][c]===1) {const d=document.createElement('div');d.className='p1';d.style.width='44px';d.style.height='44px';d.style.borderRadius='50%';s.appendChild(d);}if(grid[r][c]===2){const d=document.createElement('div');d.className='p2';d.style.width='44px';d.style.height='44px';d.style.borderRadius='50%';s.appendChild(d);}s.dataset.c=c;s.addEventListener('click',onClick);boardEl.appendChild(s);}}}
+    function onClick(e){if(gameOver) return;const c=+e.currentTarget.dataset.c;for(let r=rows-1;r>=0;r--){if(grid[r][c]===0){grid[r][c]=player; if(checkWin(r,c)){status.textContent=`Переміг гравець ${player}`; gameOver=true;} else {player=player===1?2:1;status.textContent=`Хід: Гравець ${player}`; if(botChk.checked && player===2) setTimeout(connectBotMove,300);}break;}}render();}
+    function checkWin(r,c){const val=grid[r][c];const dirs=[[0,1],[1,0],[1,1],[1,-1]];for(const [dr,dc] of dirs){let cnt=1;let rr=r+dr,cc=c+dc;while(rr>=0&&rr<rows&&cc>=0&&cc<cols&&grid[rr][cc]===val){cnt++;rr+=dr;cc+=dc;}rr=r-dr;cc=c-dc;while(rr>=0&&rr<rows&&cc>=0&&cc<cols&&grid[rr][cc]===val){cnt++;rr-=dr;cc-=dc;}if(cnt>=4)return true;}return false}
+    function connectBotMove(){ if(gameOver) return; // pick column with potential win or block, else random
+      // naive: try winning move
+      for(let c=0;c<cols;c++){ for(let r=rows-1;r>=0;r--){ if(grid[r][c]===0){ grid[r][c]=2; if(checkWin(r,c)){ render(); status.textContent='Переміг гравець 2'; gameOver=true; return; } grid[r][c]=0; break; } } }
+      // block player's win
+      for(let c=0;c<cols;c++){ for(let r=rows-1;r>=0;r--){ if(grid[r][c]===0){ grid[r][c]=1; if(checkWin(r,c)){ grid[r][c]=2; player=1; render(); if(checkWin(r,c)){ status.textContent='Переміг гравець 2'; gameOver=true; } else player=1; return; } grid[r][c]=0; break; } } }
+      // else random
+      const choices=[]; for(let c=0;c<cols;c++) if(grid[0][c]===0) choices.push(c); if(choices.length===0) return; const c = choices[Math.floor(Math.random()*choices.length)]; for(let r=rows-1;r>=0;r--){ if(grid[r][c]===0){ grid[r][c]=2; if(checkWin(r,c)){ status.textContent='Переміг гравець 2'; gameOver=true; } else player=1; break; } } render(); }
+    reset.addEventListener('click',init); init();
+  })();
+
+  /* ===================== Other games unchanged (Minesweeper, Memory, Snake) ===================== */
+  // Minesweeper, Memory and Snake implementations remain unchanged from previous version
+
+  /* MINESWEEPER */
+  (function(){
+    const gridEl=document.getElementById('mineGrid');const reset=document.getElementById('mineReset');const rows=10;const cols=10;const minesCount=10;let grid=[];let revealed=0;let finished=false;
+    function init(){gridEl.innerHTML='';grid=Array.from({length:rows},()=>Array.from({length:cols},()=>({mine:false,rev:false,flag:false,count:0})));finished=false;revealed=0;placeMines();calcCounts();render();}
+    function placeMines(){let placed=0;while(placed<minesCount){const r=Math.floor(Math.random()*rows);const c=Math.floor(Math.random()*cols);if(!grid[r][c].mine){grid[r][c].mine=true;placed++;}}}
+    function calcCounts(){for(let r=0;r<rows;r++){for(let c=0;c<cols;c++){if(grid[r][c].mine)continue;let cnt=0;for(let dr=-1;dr<=1;dr++){for(let dc=-1;dc<=1;dc++){const rr=r+dr,cc=c+dc;if(rr>=0&&rr<rows&&cc>=0&&cc<cols&&grid[rr][cc].mine)cnt++;}}grid[r][c].count=cnt;}}}
+    function render(){gridEl.innerHTML='';for(let r=0;r<rows;r++){for(let c=0;c<cols;c++){const cell=document.createElement('div');cell.className='mcell';cell.dataset.r=r;cell.dataset.c=c;const g=grid[r][c];if(g.rev){cell.style.background='#e2fbe7'; if(g.mine) cell.textContent='💣'; else if(g.count) cell.textContent=g.count;} else if(g.flag){cell.textContent='🚩'};cell.addEventListener('click',onOpen);cell.addEventListener('contextmenu',onRight);gridEl.appendChild(cell);}}}
+    function onOpen(e){if(finished) return;const r=+e.currentTarget.dataset.r;const c=+e.currentTarget.dataset.c;openCell(r,c);render();}
+    function onRight(e){e.preventDefault();if(finished) return;const r=+e.currentTarget.dataset.r;const c=+e.currentTarget.dataset.c;grid[r][c].flag=!grid[r][c].flag;render();}
+    function openCell(r,c){const cell=grid[r][c];if(cell.rev||cell.flag) return;cell.rev=true;revealed++;if(cell.mine){alert('Вибух! Ви програли');finished=true;revealAll();return;}if(cell.count===0){for(let dr=-1;dr<=1;dr++){for(let dc=-1;dc<=1;dc++){const rr=r+dr,cc=c+dc;if(rr>=0&&rr<rows&&cc>=0&&cc<cols)openCell(rr,cc);}}}checkWin();}
+    function revealAll(){for(let r=0;r<rows;r++){for(let c=0;c<cols;c++){grid[r][c].rev=true;}}render();}
+    function checkWin(){let total=rows*cols-minesCount;let revCount=0;for(let r=0;r<rows;r++){for(let c=0;c<cols;c++){if(grid[r][c].rev)revCount++;}}if(revCount>=total){alert('Ви виграли!');finished=true;revealAll();}}
+    reset.addEventListener('click',init);init();
+  })();
+
+  /* MEMORY */
+  (function(){
+    const grid=document.getElementById('memGrid');const reset=document.getElementById('memReset');const status=document.getElementById('memStatus');let arr=[],first=null,second=null,blocked=false,matches=0;
+    function init(){grid.innerHTML='';matches=0;first=null;second=null;blocked=false;status.textContent='';const icons=['🍎','🍌','🍇','🍓','🍒','🍍','🥝','🍑','🥥'];arr=icons.concat(icons).slice(0,12);shuffle(arr);arr.forEach((val,i)=>{const c=document.createElement('div');c.className='card';c.dataset.i=i;c.textContent='';c.addEventListener('click',onClick);grid.appendChild(c);});}
+    function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}}
+    function onClick(e){if(blocked) return;const i=+e.currentTarget.dataset.i;const card=e.currentTarget; if(card.textContent) return; card.textContent=arr[i]; if(!first) first={i,el:card}; else if(!second && first.i!==i){second={i,el:card};check();}}
+    function check(){blocked=true;setTimeout(()=>{if(arr[first.i]===arr[second.i]){matches++;first.el.style.visibility='hidden';second.el.style.visibility='hidden';status.textContent=`Знайдено пар: ${matches}`; if(matches===arr.length/2){status.textContent='Ви знайшли всі пари!'}} else {first.el.textContent='';second.el.textContent='';}first=null;second=null;blocked=false;},700)}
+    reset.addEventListener('click',init);init();
+  })();
+
+  /* SNAKE */
+  (function(){
+    const canvas=document.getElementById('snakeCanvas');const ctx=canvas.getContext('2d');const start=document.getElementById('snakeStart');const stop=document.getElementById('snakeStop');let W=20,cols=canvas.width/W,rows=canvas.height/W;let snake,dir,food,interval;
+    function init(){snake=[{x:8,y:8},{x:7,y:8},{x:6,y:8}];dir={x:1,y:0};placeFood();draw();}
+    function placeFood(){food={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)};}
+    function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#10b981';snake.forEach(s=>{ctx.fillRect(s.x*W+2,s.y*W+2,W-4,W-4)});ctx.fillStyle='#ef4444';ctx.fillRect(food.x*W+2,food.y*W+2,W-4,W-4);}    
+    function step(){const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(head.x<0||head.x>=cols||head.y<0||head.y>=rows||snake.some(s=>s.x===head.x&&s.y===head.y)){clearInterval(interval);alert('Гра завершена');return;}snake.unshift(head);if(head.x===food.x&&head.y===food.y){placeFood();} else {snake.pop();}draw();}
+    window.addEventListener('keydown',e=>{if(e.key==='ArrowUp'&&dir.y===0)dir={x:0,y:-1};if(e.key==='ArrowDown'&&dir.y===0)dir={x:0,y:1};if(e.key==='ArrowLeft'&&dir.x===0)dir={x:-1,y:0};if(e.key==='ArrowRight'&&dir.x===0)dir={x:1,y:0};});
+    start.addEventListener('click',()=>{clearInterval(interval);init();interval=setInterval(step,120);});stop.addEventListener('click',()=>{clearInterval(interval);});init();
+  })();
+
+</script>
+</body>
+</html>
